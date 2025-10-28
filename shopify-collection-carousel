@@ -1,0 +1,323 @@
+{% comment %}
+  Collection Carousel — single-file replacement
+  - pointer drag (mouse + touch) implemented
+  - center offset calculation
+  - admin controls: desktop_slides, thumb_padding, overlay_opacity, autoplay, autoplay_interval
+{% endcomment %}
+
+<section id="collection-carousel-{{ section.id }}" class="ccarousel"
+         style="background: {{ section.settings.bg_color }}; --thumb-padding: {{ section.settings.thumb_padding | default: 16 }}px;">
+  <div class="ccarousel__wrap">
+    <div class="ccarousel__track"
+         data-autoplay="{{ section.settings.autoplay | json }}"
+         data-interval="{{ section.settings.autoplay_interval }}"
+         data-slides-per-view="{{ section.settings.desktop_slides }}">
+      {% for block in section.blocks %}
+        {% if block.type == 'slide' %}
+          <article class="ccarousel__slide" data-index="{{ forloop.index0 }}">
+            <div class="ccarousel__promo" style="--overlay-opacity: {{ section.settings.overlay_opacity }};">
+              {% if block.settings.promo_image != blank %}
+                <img
+                  class="ccarousel__promo-img"
+                  src="{{ block.settings.promo_image | image_url: width: 1600 }}"
+                  srcset="{{ block.settings.promo_image | image_url: width: 800 }} 800w, {{ block.settings.promo_image | image_url: width: 1200 }} 1200w, {{ block.settings.promo_image | image_url: width: 1600 }} 1600w"
+                  sizes="(max-width: 768px) 100vw, 1100px"
+                  width="1600"
+                  height="800"
+                  alt="{{ block.settings.promo_alt | escape }}"
+                  loading="eager"
+                />
+              {% else %}
+                <div class="ccarousel__promo-placeholder"></div>
+              {% endif %}
+              <div class="ccarousel__promo-inner-border" aria-hidden="true"></div>
+
+              {% if block.settings.promo_heading != blank or block.settings.promo_subtext != blank %}
+                <div class="ccarousel__promo-text">
+                  {% if block.settings.promo_heading != blank %}<h2 class="ccarousel__title">{{ block.settings.promo_heading }}</h2>{% endif %}
+                  {% if block.settings.promo_subtext != blank %}<p class="ccarousel__sub">{{ block.settings.promo_subtext }}</p>{% endif %}
+                  {% if block.settings.promo_link != blank %}<a href="{{ block.settings.promo_link }}" class="ccarousel__cta">Shop Now</a>{% endif %}
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="ccarousel__thumbs" aria-hidden="false">
+              {% assign thumbs = "1,2,3" | split: "," %}
+              {% for i in thumbs %}
+                {% assign img_id = 'thumb_image_' | append: i %}
+                {% assign alt_id = 'thumb_alt_' | append: i %}
+                {% assign link_id = 'thumb_link_' | append: i %}
+                <div class="ccarousel__thumb-wrap">
+                  {% if block.settings[img_id] != blank %}
+                    <a href="{{ block.settings[link_id] | default: '#' }}" class="ccarousel__thumb" title="{{ block.settings[alt_id] }}">
+                      <img src="{{ block.settings[img_id] | image_url: width: 400 }}" alt="{{ block.settings[alt_id] }}" loading="lazy" />
+                    </a>
+                  {% else %}
+                    <div class="ccarousel__thumb ccarousel__thumb--empty" aria-hidden="true"></div>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          </article>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if section.settings.show_arrows %}
+    <button type="button" class="ccarousel__nav ccarousel__nav--prev" aria-label="Previous slide">&#10094;</button>
+    <button type="button" class="ccarousel__nav ccarousel__nav--next" aria-label="Next slide">&#10095;</button>
+  {% endif %}
+
+  <style>
+    .ccarousel{padding:36px 0;position:relative;box-sizing:border-box;--thumb-size-desktop:88px;--thumb-size-mobile:64px;--thumb-padding:16px;user-select:none}
+    .ccarousel__wrap{max-width:1100px;width:min(1100px,calc(100% - 40px));margin:0 auto;padding:0 20px;box-sizing:border-box;overflow:hidden}
+.ccarousel__track{display:flex;gap:30px;transition:transform .36s ease;will-change:transform;touch-action:pan-y;cursor:grab}
+.ccarousel__promo, .ccarousel__thumb { cursor: pointer; } /* promo पर भी pointer दिखे */
+.ccarousel__track.is-dragging{ cursor:grabbing; }
+    .ccarousel__slide{position:relative;box-sizing:border-box;flex:0 0 100%;min-width:100%;scroll-snap-align:center;padding-bottom:92px}
+    .ccarousel__promo{position:relative;width:100%;aspect-ratio:2/1;border-radius:20px;overflow:visible;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,0.08)}
+    @media (min-width:1000px){.ccarousel__wrap{max-width:1200px;width:min(1200px,calc(100% - 80px));}.ccarousel__promo{aspect-ratio:2.4/1}}
+    .ccarousel__promo-img{width:100%;height:100%;object-fit:cover;object-position:right center;display:block;border-radius:inherit}
+    .ccarousel__promo-inner-border{position:absolute;inset:12px;border-radius:inherit;border:1px solid rgba(255,255,255,0.06);pointer-events:none;z-index:1}
+    .ccarousel__promo::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--overlay-opacity));pointer-events:none;z-index:1;border-radius:inherit}
+    .ccarousel__promo-text{position:absolute;left:40px;top:36px;z-index:2;color:#fff;max-width:50%}
+    .ccarousel__title{font-size:36px;margin:0 0 8px;line-height:1.05}.ccarousel__sub{margin:0 0 12px;color:rgba(255,255,255,0.9)}
+    .ccarousel__cta{display:inline-block;padding:10px 16px;background:#111;color:#fff;border-radius:6px;text-decoration:none}
+
+    .ccarousel__thumbs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:24px;z-index:6;pointer-events:auto;top:calc(100% - (var(--thumb-size) / 2))}
+    .ccarousel{--thumb-size:var(--thumb-size-desktop)}
+    .ccarousel__thumb-wrap{width:var(--thumb-size);height:var(--thumb-size);display:flex;align-items:center;justify-content:center}
+    .ccarousel__thumb{width:calc(var(--thumb-size));height:calc(var(--thumb-size));border-radius:calc(var(--thumb-size)*0.25);background:#fff;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 14px 40px rgba(11,19,28,0.08);overflow:hidden;padding:var(--thumb-padding);box-sizing:border-box;cursor:pointer}
+    .ccarousel__thumb img{width:100%;height:100%;object-fit:contain;display:block;margin:auto}
+    .ccarousel__thumb--empty{background:transparent;box-shadow:none;padding:0}
+
+    .ccarousel__nav{position:absolute;top:50%;transform:translateY(-50%);z-index:7;background:#fff;border:0;padding:10px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,0.08);cursor:pointer}
+    .ccarousel__nav--prev{left:12px}.ccarousel__nav--next{right:12px}
+
+    @media (max-width:768px){
+      .ccarousel{padding:28px 0;--thumb-size:var(--thumb-size-mobile);--thumb-padding:12px}
+      .ccarousel__promo{aspect-ratio:2/1}.ccarousel__promo-text{left:20px;top:16px;max-width:70%}.ccarousel__title{font-size:22px}
+      .ccarousel__thumbs{gap:12px}.ccarousel__thumb{box-shadow:0 8px 24px rgba(11,19,28,0.06)}
+    }
+
+    /* dragging cursors */
+    .ccarousel__track.is-dragging{cursor:grabbing}
+  </style>
+
+  <script>
+  (function(){
+    const section = document.getElementById('collection-carousel-{{ section.id }}');
+    if(!section) return;
+
+    const wrap = section.querySelector('.ccarousel__wrap');
+    const track = section.querySelector('.ccarousel__track');
+    let slides = Array.from(track.querySelectorAll('.ccarousel__slide'));
+    const nextBtn = section.querySelector('.ccarousel__nav--next');
+    const prevBtn = section.querySelector('.ccarousel__nav--prev');
+
+    function imagesLoaded(container){
+      const imgs = Array.from(container.querySelectorAll('img'));
+      return Promise.all(imgs.map(img => {
+        if(img.complete) return Promise.resolve();
+        return new Promise(resolve => { img.addEventListener('load', resolve); img.addEventListener('error', resolve); });
+      }));
+    }
+
+    // state
+    let index = 0;
+    let slideWidth = 0;
+    let startX = 0;
+    let currentTranslate = 0;
+    let prevTranslate = 0;
+    let isDragging = false;
+    let animationFrame = null;
+
+    function getSlidesPerView(){
+      const configured = parseFloat(track.dataset.slidesPerView) || 1.0;
+      return (window.innerWidth >= 1000) ? Math.max(1, configured) : 1.08; // slight peek on mobile too
+    }
+
+    function setNavVertical(){
+      const current = slides[index];
+      if(!current) return;
+      const promo = current.querySelector('.ccarousel__promo');
+      const prev = section.querySelector('.ccarousel__nav--prev');
+      const next = section.querySelector('.ccarousel__nav--next');
+      if(!promo) return;
+      const promoRect = promo.getBoundingClientRect();
+      const sectionRect = section.getBoundingClientRect();
+      const centerY = (promoRect.top - sectionRect.top) + (promoRect.height / 2);
+      if(prev) prev.style.top = centerY + 'px';
+      if(next) next.style.top = centerY + 'px';
+    }
+
+    function measure(){
+      if(!wrap) return;
+      const spv = getSlidesPerView();
+      slideWidth = Math.floor(wrap.clientWidth / spv);
+      slides = Array.from(track.querySelectorAll('.ccarousel__slide'));
+      slides.forEach(s => { s.style.minWidth = slideWidth + 'px'; s.style.flexBasis = slideWidth + 'px'; });
+
+      // center offset so active slide is centered (peek on both sides)
+      const offset = Math.round((wrap.clientWidth - slideWidth) / 2);
+      track._centerOffset = offset;
+
+      // set thumbs position half overlap
+      slides.forEach(s => {
+        const promo = s.querySelector('.ccarousel__promo');
+        const thumbs = s.querySelector('.ccarousel__thumbs');
+        if(promo && thumbs){
+          const promoH = promo.getBoundingClientRect().height || (slideWidth / (window.innerWidth>=1000?2.4:2));
+          const cs = getComputedStyle(section);
+          let thumbSize = parseFloat(cs.getPropertyValue('--thumb-size')) || 88;
+          const topPx = Math.max(0, Math.round(promoH - (thumbSize / 2)));
+          thumbs.style.top = topPx + 'px';
+        }
+      });
+
+      // set track width idea (not strictly required but safe)
+      track.style.width = (slides.length * slideWidth) + 'px';
+
+      // reposition
+      setPositionByIndex(true);
+      setNavVertical();
+    }
+
+    function setPositionByIndex(noTransition){
+      if(noTransition){
+        track.style.transition = 'none';
+      } else {
+        track.style.transition = 'transform .36s ease';
+      }
+      const x = (-index * slideWidth) + (track._centerOffset || 0);
+      track.style.transform = 'translateX(' + x + 'px)';
+      prevTranslate = x;
+      currentTranslate = x;
+    }
+
+    function goTo(i){
+      index = Math.max(0, Math.min(i, slides.length - 1));
+      setPositionByIndex(false);
+      setTimeout(()=> { track.style.transition = ''; }, 400);
+      setTimeout(setNavVertical, 50);
+    }
+
+    nextBtn && nextBtn.addEventListener('click', ()=> goTo(index + 1));
+    prevBtn && prevBtn.addEventListener('click', ()=> goTo(index - 1));
+
+    // Drag / pointer handlers
+    function pointerDown(event){
+      // only left button or touch/pointer
+      if(event.pointerType === 'mouse' && event.button !== 0) return;
+      isDragging = true;
+      startX = event.clientX;
+      track.classList.add('is-dragging');
+      track.style.transition = 'none';
+      cancelAnimationFrame(animationFrame);
+      // store starting translate
+      currentTranslate = prevTranslate;
+      // capture pointer for safety
+      event.target.setPointerCapture && event.target.setPointerCapture(event.pointerId);
+      window.addEventListener('pointermove', pointerMove);
+      window.addEventListener('pointerup', pointerUp);
+      window.addEventListener('pointercancel', pointerUp);
+    }
+
+    function pointerMove(event){
+      if(!isDragging) return;
+      const dx = event.clientX - startX;
+      currentTranslate = prevTranslate + dx;
+      // apply transform immediately
+      track.style.transform = 'translateX(' + currentTranslate + 'px)';
+    }
+
+    function pointerUp(event){
+      if(!isDragging) return;
+      isDragging = false;
+      track.classList.remove('is-dragging');
+      // determine distance moved
+      const dx = (event.clientX || startX) - startX; // fallback
+      // compute threshold to change slide
+      const moved = currentTranslate - prevTranslate;
+      // if moved more than 20% of slideWidth, move slide
+      const threshold = slideWidth * 0.2;
+      if(Math.abs(moved) > threshold){
+        // moved negative -> go right; positive -> go left (because translate negative moves left)
+        if(moved < 0) goTo(index + 1); else goTo(index - 1);
+      } else {
+        // snap back
+        setPositionByIndex(false);
+      }
+      // cleanup
+      prevTranslate = parseFloat(track.style.transform.replace(/translateX\(|px\)/g,'')) || prevTranslate;
+      window.removeEventListener('pointermove', pointerMove);
+      window.removeEventListener('pointerup', pointerUp);
+      window.removeEventListener('pointercancel', pointerUp);
+    }
+
+    // allow pointer events on track (for desktop mouse/touchpad)
+    track.addEventListener('pointerdown', pointerDown);
+
+    // autoplay
+    const autoplay = track.dataset.autoplay === 'true';
+    const interval = parseInt(track.dataset.interval) || 4000;
+    let autoplayId = null;
+    function startAutoplay(){ if(autoplay && slides.length>1){ stopAutoplay(); autoplayId = setInterval(()=> goTo((index+1)%slides.length), interval); } }
+    function stopAutoplay(){ if(autoplayId) clearInterval(autoplayId); autoplayId = null; }
+    section.addEventListener('mouseenter', stopAutoplay);
+    section.addEventListener('mouseleave', startAutoplay);
+
+    // resize observer
+    let rt;
+    window.addEventListener('resize', ()=> { clearTimeout(rt); rt = setTimeout(()=> measure(), 120); });
+
+    const mo = new MutationObserver(()=> { imagesLoaded(section).then(measure); });
+    mo.observe(track, { childList:true, subtree:true });
+
+    imagesLoaded(section).then(()=> { measure(); startAutoplay(); });
+
+  })();
+  </script>
+</section>
+
+{% schema %}
+{
+  "name": "Collection Carousel",
+  "settings": [
+    { "type": "color", "id": "bg_color", "label": "Background color", "default": "#ffffff" },
+    { "type": "range", "id": "overlay_opacity", "label": "Overlay opacity (0.0 - 1.0)", "min": 0, "max": 1, "step": 0.1, "default": 0.5 },
+    { "type": "checkbox", "id": "show_arrows", "label": "Show arrows", "default": true },
+    { "type": "checkbox", "id": "autoplay", "label": "Autoplay slides", "default": false },
+    { "type": "number", "id": "autoplay_interval", "label": "Autoplay interval (ms)", "default": 4000 },
+    { "type": "range", "id": "desktop_slides", "label": "Desktop slides-per-view (1.0 = single, 1.8/1.9 = peek next)", "min": 1, "max": 2, "step": 0.1, "default": 1.9 },
+    { "type": "range", "id": "thumb_padding", "label": "Thumbnail inner padding (px)", "min": 0, "max": 30, "step": 1, "default": 16 }
+  ],
+  "blocks": [
+    {
+      "type": "slide",
+      "name": "Slide",
+      "settings": [
+        { "type": "image_picker", "id": "promo_image", "label": "Promo image" },
+        { "type": "text", "id": "promo_alt", "label": "Promo alt text", "default": "Promo image" },
+        { "type": "text", "id": "promo_heading", "label": "Promo heading" },
+        { "type": "text", "id": "promo_subtext", "label": "Promo subtext" },
+        { "type": "url", "id": "promo_link", "label": "Promo link" },
+
+        { "type": "image_picker", "id": "thumb_image_1", "label": "Thumbnail image 1" },
+        { "type": "text", "id": "thumb_alt_1", "label": "Thumbnail alt 1", "default": "Thumb 1" },
+        { "type": "url", "id": "thumb_link_1", "label": "Thumbnail link 1" },
+
+        { "type": "image_picker", "id": "thumb_image_2", "label": "Thumbnail image 2" },
+        { "type": "text", "id": "thumb_alt_2", "label": "Thumbnail alt 2", "default": "Thumb 2" },
+        { "type": "url", "id": "thumb_link_2", "label": "Thumbnail link 2" },
+
+        { "type": "image_picker", "id": "thumb_image_3", "label": "Thumbnail image 3" },
+        { "type": "text", "id": "thumb_alt_3", "label": "Thumbnail alt 3", "default": "Thumb 3" },
+        { "type": "url", "id": "thumb_link_3", "label": "Thumbnail link 3" }
+      ]
+    }
+  ],
+  "presets": [{ "name": "Carousel Thumbs", "category": "Media" }]
+}
+{% endschema %}
